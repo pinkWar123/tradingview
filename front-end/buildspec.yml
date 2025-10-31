@@ -1,0 +1,18 @@
+version: 0.2
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+    commands:
+      - npm ci
+  build:
+    commands:
+      - npm run build
+  post_build:
+    commands:
+      - aws s3 sync dist/ s3://trading-view-frontend --delete
+      # nếu có CloudFront:
+      # - aws cloudfront create-invalidation --distribution-id XYZ123 --paths "/*"
+artifacts:
+  files:
+    - '**/*'

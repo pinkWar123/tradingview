@@ -1,0 +1,65 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Auth Service (.NET Lambda + Cognito)
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 256
+    Runtime: dotnet8
+Resources:
+  CognitoUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: ielts-user-pool
+      AutoVerifiedAttributes:
+      - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+  CognitoUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId:
+        Ref: CognitoUserPool
+      ClientName: ielts-client
+      GenerateSecret: false
+      ExplicitAuthFlows:
+      - ADMIN_NO_SRP_AUTH
+      - USER_PASSWORD_AUTH
+  LoginFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: auth-login
+      CodeUri: LoginFunction
+      Handler: AuthService::AuthService.LoginFunction::Handler
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            Path: /auth/login
+            Method: POST
+      Environment:
+        Variables:
+          USER_POOL_ID:
+            Ref: CognitoUserPool
+          CLIENT_ID:
+            Ref: CognitoUserPoolClient
+      Policies:
+      - AmazonCognitoPowerUser
+    Metadata:
+      SamResourceId: LoginFunction
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway endpoint for login
+    Value:
+      Fn::Sub: https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UserPoolId:
+    Value:
+      Ref: CognitoUserPool
+  ClientId:
+    Value:
+      Ref: CognitoUserPoolClient
